@@ -1,0 +1,350 @@
+{
+  "name": "Feature Generation Orchestrator",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "feature-created",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "webhook_trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Initialize phase loop\nreturn [\n  {\n    json: {\n      feature_id: $input.first().json.feature_id,\n      feature_name: $input.first().json.feature_name,\n      feature_description: $input.first().json.feature_description,\n      current_phase: 1,\n      max_phases: 7,\n      context: $input.first().json.context || {}\n    }\n  }\n];"
+      },
+      "id": "init_phase_loop",
+      "name": "Initialize Phase Loop",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Check if we should continue looping\nconst current_phase = $input.first().json.current_phase;\nconst max_phases = $input.first().json.max_phases;\n\nif (current_phase <= max_phases) {\n  return [\n    {\n      json: $input.first().json,\n      pairedItem: { item: 0 }\n    }\n  ];\n} else {\n  return [];\n}"
+      },
+      "id": "check_phase_loop",
+      "name": "Check Phase Loop",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/features/{{ $json.feature_id }}/phases/{{ $json.current_phase }}/generate",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "bodyParametersUi": "json",
+        "body": "{\n  \"feature_id\": \"{{ $json.feature_id }}\",\n  \"phase\": {{ $json.current_phase }},\n  \"context\": {{ JSON.stringify($json.context) }}\n}",
+        "options": {}
+      },
+      "id": "trigger_llm_generation",
+      "name": "Trigger LLM Generation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://backend:8000/api/features/{{ $json.feature_id }}/phases/{{ $json.current_phase }}/artifact",
+        "authentication": "none",
+        "options": {}
+      },
+      "id": "get_artifact_status",
+      "name": "Get Artifact Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "path": "phase-approved",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "wait_for_approval",
+      "name": "Wait for Approval",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [1250, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Check approval status\nconst approval = $input.first().json;\nconst feature_data = $input.last().json;\n\nif (approval.status === 'approved') {\n  return [\n    {\n      json: {\n        ...feature_data,\n        current_phase: feature_data.current_phase + 1,\n        approved: true\n      }\n    }\n  ];\n} else {\n  return [\n    {\n      json: {\n        ...feature_data,\n        approved: false,\n        rejection_reason: approval.reason || 'No reason provided'\n      }\n    }\n  ];\n}"
+      },
+      "id": "check_approval",
+      "name": "Check Approval",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1450, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "{{ $json.approved }}",
+              "operation": "equals",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "if_approved",
+      "name": "If Approved",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1650, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/features/{{ $json.feature_id }}/complete",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "bodyParametersUi": "json",
+        "body": "{\n  \"feature_id\": \"{{ $json.feature_id }}\",\n  \"status\": \"completed\"\n}",
+        "options": {}
+      },
+      "id": "mark_feature_complete",
+      "name": "Mark Feature Complete",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1850, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/features/{{ $json.feature_id }}/reject",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "bodyParametersUi": "json",
+        "body": "{\n  \"feature_id\": \"{{ $json.feature_id }}\",\n  \"reason\": \"{{ $json.rejection_reason }}\"\n}",
+        "options": {}
+      },
+      "id": "mark_feature_rejected",
+      "name": "Mark Feature Rejected",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1850, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://backend:8000/api/features/{{ $json.feature_id }}/error",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "bodyParametersUi": "json",
+        "body": "{\n  \"feature_id\": \"{{ $json.feature_id }}\",\n  \"error\": \"{{ $json.error_message }}\"\n}",
+        "options": {}
+      },
+      "id": "handle_error",
+      "name": "Handle Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1850, 600]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Log completion\nreturn [\n  {\n    json: {\n      status: 'completed',\n      message: 'Feature generation workflow completed successfully',\n      feature_id: $input.first().json.feature_id\n    }\n  }\n];"
+      },
+      "id": "log_completion",
+      "name": "Log Completion",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [2050, 200]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Log rejection\nreturn [\n  {\n    json: {\n      status: 'rejected',\n      message: 'Feature generation workflow rejected',\n      feature_id: $input.first().json.feature_id,\n      reason: $input.first().json.rejection_reason\n    }\n  }\n];"
+      },
+      "id": "log_rejection",
+      "name": "Log Rejection",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [2050, 400]
+    },
+    {
+      "parameters": {
+        "functionCode": "// Log error\nreturn [\n  {\n    json: {\n      status: 'error',\n      message: 'Feature generation workflow encountered an error',\n      feature_id: $input.first().json.feature_id,\n      error: $input.first().json.error_message\n    }\n  }\n];"
+      },
+      "id": "log_error",
+      "name": "Log Error",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [2050, 600]
+    }
+  ],
+  "connections": {
+    "webhook_trigger": {
+      "main": [
+        [
+          {
+            "node": "init_phase_loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "init_phase_loop": {
+      "main": [
+        [
+          {
+            "node": "check_phase_loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check_phase_loop": {
+      "main": [
+        [
+          {
+            "node": "trigger_llm_generation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "trigger_llm_generation": {
+      "main": [
+        [
+          {
+            "node": "get_artifact_status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_artifact_status": {
+      "main": [
+        [
+          {
+            "node": "wait_for_approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "wait_for_approval": {
+      "main": [
+        [
+          {
+            "node": "check_approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check_approval": {
+      "main": [
+        [
+          {
+            "node": "if_approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "if_approved": {
+      "main": [
+        [
+          {
+            "node": "mark_feature_complete",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "mark_feature_rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "mark_feature_complete": {
+      "main": [
+        [
+          {
+            "node": "log_completion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "mark_feature_rejected": {
+      "main": [
+        [
+          {
+            "node": "log_rejection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "handle_error": {
+      "main": [
+        [
+          {
+            "node": "log_error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

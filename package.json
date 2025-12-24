@@ -1,0 +1,10 @@
+{
+  "name": "@sdlc-automation/backend",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "python -m uvicorn main:app --reload",
+    "build": "echo 'Backend is Python-based'",
+    "test": "pytest"
+  }
+}

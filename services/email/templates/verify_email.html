@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verify Your Email</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f5f5f5;
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #007bff;
+            padding-bottom: 20px;
+        }
+        .header h1 {
+            color: #007bff;
+            margin: 0;
+            font-size: 28px;
+        }
+        .content {
+            margin: 30px 0;
+        }
+        .content p {
+            margin: 15px 0;
+            font-size: 16px;
+        }
+        .cta-button {
+            display: inline-block;
+            background-color: #007bff;
+            color: white;
+            padding: 12px 30px;
+            text-decoration: none;
+            border-radius: 4px;
+            margin: 20px 0;
+            font-weight: bold;
+        }
+        .cta-button:hover {
+            background-color: #0056b3;
+        }
+        .link-section {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 20px 0;
+            word-break: break-all;
+        }
+        .link-section p {
+            margin: 5px 0;
+            font-size: 14px;
+        }
+        .link-section code {
+            background-color: #e9ecef;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+        }
+        .security-notice {
+            background-color: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        .security-notice strong {
+            color: #856404;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #ddd;
+            font-size: 12px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Verify Your Email</h1>
+        </div>
+
+        <div class="content">
+            <p>Thank you for registering with <strong>AI Feature Generator</strong>!</p>
+
+            <p>To complete your registration and activate your account, please verify your email address by clicking the button below:</p>
+
+            <p style="text-align: center;">
+                <a href="{{ verification_url }}" class="cta-button">Verify Email Address</a>
+            </p>
+
+            <div class="link-section">
+                <p><strong>Or copy and paste this link in your browser:</strong></p>
+                <p><code>{{ verification_url }}</code></p>
+            </div>
+
+            <div class="security-notice">
+                <strong>Security Notice:</strong> This verification link will expire in {{ expiration_hours }} hours. If you didn't create this account, please ignore this email.
+            </div>
+
+            <p>Once verified, you'll have full access to all features including:</p>
+            <ul>
+                <li>Generate user stories from requirements</li>
+                <li>AI-powered feature suggestions</li>
+                <li>Requirement analysis and improvement</li>
+                <li>Feature generation history</li>
+            </ul>
+
+            <p>If you have any questions or need assistance, please contact our support team.</p>
+        </div>
+
+        <div class="footer">
+            <p>© 2024 AI Feature Generator. All rights reserved.</p>
+            <p>This is an automated email. Please do not reply to this message.</p>
+        </div>
+    </div>
+</body>
+</html>
