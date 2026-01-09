@@ -2,12 +2,12 @@
 
 from typing import Any, Iterator, List, Mapping, Optional
 
-import ollama
 from langchain_anthropic import ChatAnthropic
 from langchain_core.callbacks import CallbackManagerForLLMRun
 from langchain_core.language_models.llms import LLM
 from langchain_core.outputs import GenerationChunk
 from langchain_openai import ChatOpenAI
+from services.llm.groq_provider import create_groq_llm
 
 from core.config import get_settings
 from log_config import get_logger
@@ -49,6 +49,12 @@ class OllamaLLM(LLM):
         self.num_ctx = num_ctx
         self.base_url = base_url
         self.api_key = api_key
+
+        # Import ollama only when needed
+        try:
+            import ollama
+        except ImportError:
+            raise ImportError("ollama package is required for Ollama provider. Install with: pip install ollama")
 
         # Create ollama client
         if api_key:
@@ -289,6 +295,8 @@ class LLMProvider:
             return LLMProvider._create_anthropic_llm(config)
         elif config.provider == "ollama":
             return LLMProvider._create_ollama_llm(config)
+        elif config.provider == "groq":
+            return LLMProvider._create_groq_llm(config)
         else:
             raise ValueError(f"Unknown LLM provider: {config.provider}")
 
@@ -376,6 +384,22 @@ class LLMProvider:
             num_ctx=config.max_tokens,
             base_url=base_url,
             api_key=api_key,
+        )
+
+    @staticmethod
+    def _create_groq_llm(config: LLMProviderConfig):
+        """Create Groq LLM instance - FREE tier with 100 requests/day."""
+        settings = get_settings()
+        if not settings.groq_api_key:
+            raise ValueError("GROQ_API_KEY not configured")
+
+        logger.info(f"Creating Groq LLM with model: {config.model}")
+
+        return create_groq_llm(
+            api_key=settings.groq_api_key,
+            model_name=config.model,
+            temperature=config.temperature,
+            max_tokens=config.max_tokens,
         )
 
 

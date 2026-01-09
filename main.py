@@ -1,5 +1,7 @@
 """FastAPI application entry point."""
 
+print("[DEBUG] Starting main.py execution")
+
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -137,6 +139,11 @@ app.include_router(
 from api.routes.user_story_routes import router as user_story_router
 app.include_router(user_story_router)
 
+# Import and include test routes (temporarily disabled)
+# from api.routes.test_routes import router as test_router
+# print("[DEBUG] Including test router")
+# app.include_router(test_router)
+
 # Import and include custom user routes
 from api.routes.user_routes import router as user_routes_router
 app.include_router(user_routes_router)
@@ -148,6 +155,22 @@ app.include_router(llm_metrics_router)
 # Import and include OAuth2 routes
 from api.routes.oauth2_routes import router as oauth2_router
 app.include_router(oauth2_router)
+
+# Import and include Enterprise Dashboard routes
+from api.routes.enterprise_routes import router as enterprise_router
+app.include_router(enterprise_router)
+
+# Import and include Multi-User Story routes
+from api.routes.multi_user_story_routes import router as multi_user_story_router
+app.include_router(multi_user_story_router)
+
+# Import and include N8N Orchestration routes
+from api.routes.orchestration_routes import router as orchestration_router
+app.include_router(orchestration_router)
+
+# Import and include Human Metrics routes
+from api.routes.human_metrics_routes import router as human_metrics_router
+app.include_router(human_metrics_router)
 
 
 @app.on_event("startup")

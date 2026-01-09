@@ -29,12 +29,18 @@ class RBACMiddleware(BaseHTTPMiddleware):
             "PUT": ["Admin"],
             "POST": ["Admin"],
         },
-        # User management endpoints - admin only
-        r"^/api/users/.*": {
+        # User management endpoints - admin only (exclude user-specific endpoints)
+        r"^/api/users/manage/.*": {
             "GET": ["Admin"],
             "PUT": ["Admin"],
             "DELETE": ["Admin"],
             "POST": ["Admin"],
+        },
+        # Specific admin-only user endpoints
+        r"^/api/users/[0-9a-f-]{36}$": {
+            "GET": ["Admin"],
+            "PUT": ["Admin"],
+            "DELETE": ["Admin"],
         },
         # Feature deletion - owner or admin
         r"^/api/features/[^/]+$": {

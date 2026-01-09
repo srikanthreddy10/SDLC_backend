@@ -166,3 +166,22 @@ fastapi_users = FastAPIUsers[User, UUID](
 current_user = fastapi_users.current_user()
 current_active_user = fastapi_users.current_user(active=True)
 current_superuser = fastapi_users.current_user(superuser=True)
+
+# Debug version of current_active_user
+async def debug_current_active_user(user: User = Depends(current_user)) -> User:
+    """Debug version of current_active_user that provides better error messages."""
+    print(f"[DEBUG] debug_current_active_user called")
+    print(f"[DEBUG] User: {user.id} ({user.email})")
+    print(f"[DEBUG] User is_active: {user.is_active}")
+    print(f"[DEBUG] User is_verified: {user.is_verified}")
+    print(f"[DEBUG] User is_superuser: {user.is_superuser}")
+    
+    if not user.is_active:
+        print(f"[DEBUG] User is not active - this will cause 403")
+        from fastapi import HTTPException, status
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User is not active"
+        )
+    
+    return user

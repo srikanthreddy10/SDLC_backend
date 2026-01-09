@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     openai_model: str = Field(default="gpt-4-turbo", env="OPENAI_MODEL")
     anthropic_api_key: Optional[str] = Field(default=None, env="ANTHROPIC_API_KEY")
     anthropic_model: str = Field(default="claude-opus", env="ANTHROPIC_MODEL")
+    # Groq Configuration (FREE tier - 100 requests/day)
+    groq_api_key: Optional[str] = Field(default=None, env="GROQ_API_KEY")
+    groq_model: str = Field(default="llama-3.1-8b-instant", env="GROQ_MODEL")
     ollama_host: str = Field(default="http://localhost:11434", env="OLLAMA_HOST")
     # Default to qwen2.5:72b for Ollama Cloud, mistral for local
     ollama_model: str = Field(default="qwen2.5:72b", env="OLLAMA_MODEL")

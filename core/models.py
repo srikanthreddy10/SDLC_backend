@@ -89,6 +89,7 @@ class User(Base):
 
     # Relationships
     feedbacks = relationship("UserStoryFeedback", back_populates="user")
+    stakeholder_profile = relationship("Stakeholder", back_populates="user", uselist=False)
 
 
 class UserStoryFeedback(Base):

@@ -9,6 +9,8 @@ import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
+from pydantic import BaseModel, Field
+
 from api.dependencies import get_user_story_generation_service, get_user_story_repository
 from api.schemas.user_story_schemas import (
     GenerateUserStoryRequest,
@@ -481,6 +483,72 @@ async def get_user_story_stats(
                 "message": f"An unexpected error occurred: {str(e)}",
             },
         )
+
+
+# Custom Domains Endpoints (added here to avoid router conflicts)
+# IMPORTANT: These must be defined BEFORE the /{story_id} route
+
+class CustomDomainRequest(BaseModel):
+    """Request model for adding a custom domain."""
+    domain: str = Field(..., min_length=1, max_length=100, description="Custom domain name")
+
+
+@router.get("/custom-domains")
+async def get_custom_domains(
+    user: User = Depends(current_active_user),
+) -> dict:
+    """Get user's custom domains for user story generation.
+
+    Args:
+        user: Current authenticated user
+
+    Returns:
+        List of custom domains
+    """
+    print(f"[DEBUG] get_custom_domains called for user: {user.id} ({user.email})")
+    return {"custom_domains": user.custom_domains or []}
+
+
+@router.post("/custom-domains")
+async def add_custom_domain(
+    request: CustomDomainRequest,
+    user: User = Depends(current_active_user),
+) -> dict:
+    """Add a custom domain for user story generation.
+
+    Args:
+        request: Request containing domain
+        user: Current authenticated user
+
+    Returns:
+        Updated list of custom domains
+
+    Raises:
+        HTTPException: If domain is invalid or already exists
+    """
+    from core.database import get_async_session
+    from fastapi import Depends
+    
+    # This is a simplified version - in production you'd want proper session management
+    domain = request.domain.strip()
+
+    # Get current domains
+    custom_domains = user.custom_domains or []
+    
+    # Check if domain already exists
+    if domain in custom_domains:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Domain already exists",
+        )
+
+    # Add new domain (Note: This is a simplified version)
+    # In production, you'd want to update the database properly
+    custom_domains.append(domain)
+    
+    print(f"[DEBUG] Added domain {domain} for user {user.id}")
+    
+    return {"custom_domains": custom_domains, "message": "Domain added successfully (note: not persisted in this demo)"}
 
 
 @router.get(
@@ -1569,3 +1637,5 @@ async def refine_user_story(
                 "message": f"An unexpected error occurred while refining user story: {str(e)}",
             },
         )
+
+

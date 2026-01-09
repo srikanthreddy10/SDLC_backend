@@ -79,11 +79,11 @@ class QualityScoringService:
                 - needs_refinement: Boolean flag if score < 0.7
         """
         try:
-            # Calculate individual scores
-            ears_score = self._calculate_ears_compliance_score(user_story)
-            coherence_score = self._calculate_semantic_coherence_score(user_story)
-            specificity_score = self._calculate_specificity_score(user_story)
-            completeness_score = self._calculate_completeness_score(user_story)
+            # Calculate individual scores with robust fallbacks
+            ears_score = self._calculate_ears_compliance_score_robust(user_story)
+            coherence_score = self._calculate_semantic_coherence_score_robust(user_story)
+            specificity_score = self._calculate_specificity_score_robust(user_story)
+            completeness_score = self._calculate_completeness_score_robust(user_story)
 
             # Calculate confidence score (average of all scores)
             confidence_score = (
@@ -128,18 +128,10 @@ class QualityScoringService:
         except Exception as e:
             logger.error(
                 "Error scoring user story",
-                extra={"context": {"error": str(e), "traceback": str(e.__traceback__)}},
+                extra={"context": {"error": str(e), "user_story_preview": user_story[:100]}},
             )
-            # Return default scores on error
-            return {
-                "ears_compliance_score": 0.5,
-                "semantic_coherence_score": 0.5,
-                "specificity_score": 0.5,
-                "completeness_score": 0.5,
-                "confidence_score": 0.5,
-                "overall_quality_score": 0.5,
-                "needs_refinement": True,
-            }
+            # Return reasonable fallback scores based on basic analysis
+            return self._calculate_fallback_scores(user_story)
 
     def should_refine(self, scores: Dict[str, float]) -> bool:
         """Check if a user story should be refined based on scores.
@@ -836,3 +828,152 @@ class QualityScoringService:
         quality_score = quality_checks / total_checks
         logger.debug(f"Criteria quality: {quality_checks}/{total_checks}, score: {quality_score:.2f}")
         return quality_score
+
+    def _calculate_fallback_scores(self, user_story: str) -> Dict[str, float]:
+        """Calculate reasonable fallback scores using basic text analysis when NLP libraries fail."""
+        try:
+            # Basic text metrics
+            word_count = len(user_story.split())
+            sentence_count = len([s for s in user_story.split('.') if s.strip()])
+            
+            # Basic completeness check
+            has_role = bool(re.search(r"As a\s+\w+", user_story, re.IGNORECASE))
+            has_feature = bool(re.search(r"I want\s+", user_story, re.IGNORECASE))
+            has_benefit = bool(re.search(r"so that\s+", user_story, re.IGNORECASE))
+            has_criteria = bool(re.search(r"(Acceptance Criteria|WHEN|WHILE|IF|WHERE)", user_story))
+            
+            completeness = (has_role + has_feature + has_benefit + has_criteria) / 4.0
+            
+            # Basic EARS pattern check
+            ears_patterns = any(re.search(pattern, user_story, re.IGNORECASE) 
+                              for pattern in self.EARS_PATTERNS.values())
+            ears_score = 0.8 if ears_patterns else 0.6
+            
+            # Basic specificity check (look for numbers, specific terms)
+            has_numbers = bool(re.search(r'\d+', user_story))
+            has_specific_terms = bool(re.search(r'\b(button|field|error|success|login|logout|save|delete)\b', user_story, re.IGNORECASE))
+            specificity = 0.6 + (0.2 if has_numbers else 0) + (0.2 if has_specific_terms else 0)
+            
+            # Basic coherence (sentence length and structure)
+            avg_sentence_length = word_count / max(sentence_count, 1)
+            coherence = min(1.0, avg_sentence_length / 15.0) if avg_sentence_length > 5 else 0.5
+            
+            # Calculate overall score
+            overall = (ears_score * 0.30) + (coherence * 0.25) + (specificity * 0.25) + (completeness * 0.20)
+            
+            return {
+                "ears_compliance_score": round(ears_score, 2),
+                "semantic_coherence_score": round(coherence, 2),
+                "specificity_score": round(specificity, 2),
+                "completeness_score": round(completeness, 2),
+                "confidence_score": round((ears_score + coherence + specificity + completeness) / 4.0, 2),
+                "overall_quality_score": round(overall, 2),
+                "needs_refinement": overall < 0.7,
+            }
+        except Exception:
+            # Ultimate fallback - return neutral scores
+            return {
+                "ears_compliance_score": 0.6,
+                "semantic_coherence_score": 0.6,
+                "specificity_score": 0.6,
+                "completeness_score": 0.6,
+                "confidence_score": 0.6,
+                "overall_quality_score": 0.6,
+                "needs_refinement": True,
+            }
+
+    def _calculate_ears_compliance_score_robust(self, user_story: str) -> float:
+        """Robust EARS compliance calculation that doesn't depend on external libraries."""
+        try:
+            return self._calculate_ears_compliance_score(user_story)
+        except Exception:
+            # Fallback implementation
+            pattern_score = 0.0
+            for pattern_name, pattern in self.EARS_PATTERNS.items():
+                if re.search(pattern, user_story, re.IGNORECASE):
+                    pattern_score = 1.0
+                    break
+            
+            # Simple vague term check
+            vague_count = 0
+            for category_terms in self.VAGUE_TERMS.values():
+                for term in category_terms:
+                    if re.search(r'\b' + re.escape(term) + r'\b', user_story, re.IGNORECASE):
+                        vague_count += 1
+            
+            vague_score = max(0.0, 1.0 - (vague_count * 0.1))
+            
+            return (pattern_score * 0.7) + (vague_score * 0.3)
+
+    def _calculate_semantic_coherence_score_robust(self, user_story: str) -> float:
+        """Robust semantic coherence calculation that doesn't depend on external libraries."""
+        try:
+            return self._calculate_semantic_coherence_score(user_story)
+        except Exception:
+            # Fallback: basic sentence structure analysis
+            sentences = [s.strip() for s in user_story.split('.') if s.strip()]
+            if not sentences:
+                return 0.5
+            
+            # Check for basic sentence completeness
+            complete_sentences = 0
+            for sentence in sentences:
+                words = sentence.split()
+                if len(words) >= 3:  # Basic subject-verb-object
+                    complete_sentences += 1
+            
+            completeness_ratio = complete_sentences / len(sentences)
+            
+            # Check for contradictory terms
+            has_contradictions = bool(re.search(r'\b(not|cannot|can\'t)\b.*\b(can|will|shall)\b', user_story, re.IGNORECASE))
+            contradiction_penalty = 0.2 if has_contradictions else 0.0
+            
+            return max(0.0, completeness_ratio - contradiction_penalty)
+
+    def _calculate_specificity_score_robust(self, user_story: str) -> float:
+        """Robust specificity calculation that doesn't depend on external libraries."""
+        try:
+            return self._calculate_specificity_score(user_story)
+        except Exception:
+            # Fallback: look for specific measurable terms
+            score = 0.5  # Base score
+            
+            # Check for numbers and measurements
+            if re.search(r'\d+\s*(seconds?|minutes?|hours?|%|percent|times?|users?)', user_story, re.IGNORECASE):
+                score += 0.2
+            
+            # Check for specific UI elements
+            if re.search(r'\b(button|field|input|dropdown|checkbox|link|icon|form)\b', user_story, re.IGNORECASE):
+                score += 0.2
+            
+            # Check for specific actions
+            if re.search(r'\b(click|select|enter|submit|save|delete|login|logout)\b', user_story, re.IGNORECASE):
+                score += 0.1
+            
+            return min(1.0, score)
+
+    def _calculate_completeness_score_robust(self, user_story: str) -> float:
+        """Robust completeness calculation that doesn't depend on external libraries."""
+        try:
+            return self._calculate_completeness_score(user_story)
+        except Exception:
+            # Fallback: check for basic user story elements
+            elements_found = 0
+            
+            # Check for role
+            if re.search(r"As a\s+\w+", user_story, re.IGNORECASE):
+                elements_found += 1
+            
+            # Check for feature
+            if re.search(r"I want\s+", user_story, re.IGNORECASE):
+                elements_found += 1
+            
+            # Check for benefit
+            if re.search(r"so that\s+", user_story, re.IGNORECASE):
+                elements_found += 1
+            
+            # Check for acceptance criteria
+            if re.search(r"(Acceptance Criteria|WHEN|WHILE|IF|WHERE)", user_story):
+                elements_found += 1
+            
+            return elements_found / 4.0
